@@ -1,187 +1,67 @@
+# Logo Berbeda per POS (Odoo 19)
 
-# Narasi Video Tutorial: Membedah Addon Odoo "Point of Sale Logo"
+## Pembuka
 
-**(Intro)**
+Halo teman-teman! Selamat datang di course Modifikasi POS, versi Odoo 19.
 
-Halo semua, selamat datang di tutorial ini!
+Di video ini kita membuat add-on pertama, yaitu logo yang berbeda untuk setiap Point of Sale. Cocok untuk perusahaan yang punya beberapa toko atau beberapa merek.
 
-Hari ini kita akan membedah sebuah addon Odoo sederhana namun sangat berguna: `point_of_sale_logo`.
+## Apa yang Berubah di Odoo 19
 
-Tujuan utama addon ini adalah untuk memungkinkan kita menampilkan logo yang berbeda untuk setiap Point of Sale, baik di layar utama kasir maupun di struk pembayaran. Ini sangat berguna jika Anda memiliki beberapa cabang atau brand yang berjalan di satu sistem Odoo.
+Secara standar, semua POS mencetak logo perusahaan yang sama. Dibanding versi 18, ada tiga hal yang berubah.
 
-Mari kita lihat bagaimana cara kerjanya dengan memeriksa file-file penting di dalamnya.
+Pertama, logo di tengah navbar sekarang berupa gambar latar, dan hanya tampil saat tidak ada pesanan. Jadi logo toko kita letakkan di sebelah kiri, supaya selalu terlihat.
 
----
+Kedua, template struk sekarang menerima objek order, bukan lagi data mentah.
 
-### File 1: `__manifest__.py` - Jantung Addon
+Ketiga, logo struk disimpan di memori browser. Tujuannya, struk tetap bisa dicetak walaupun koneksi terputus.
 
-File pertama yang selalu kita periksa adalah `__manifest__.py`. Ini adalah file deskripsi atau identitas dari addon kita.
+## Struktur Add-on
 
-```python
-{
-    'name': 'Point of Sale Logo',
-    'version': '18.0.2.1.1',
-    'category': 'Point of Sale',
-    'summary': "Logo For Every Point of Sale (Screen & Receipt)",
-    'author': 'Cybrosys Techno Solutions',
-    'depends': ['point_of_sale'],
-    'data': ['views/pos_config_views.xml'],
-    'assets': {
-        'point_of_sale._assets_pos': [
-            'point_of_sale_logo/static/src/xml/navbar_logo.xml',
-            'point_of_sale_logo/static/src/xml/receipt_header_logo.xml',
-            'point_of_sale_logo/static/src/xml/receipt_screen_logo.xml',
-        ],
-    },
-    'license': 'AGPL-3',
-    'installable': True,
-}
-```
+Nama add-on-nya vit_point_of_sale_logo. Folder models menyimpan field baru, folder views mengubah form konfigurasi, dan folder static berisi JavaScript dan template untuk layar kasir.
 
-Di sini, ada tiga bagian yang paling penting untuk kita pahami:
+Di manifest, file JavaScript dan template didaftarkan di bundle point_of_sale._assets_pos. Tanpa ini, layar kasir tidak akan berubah.
 
-1.  `'depends'`: Menunjukkan bahwa addon ini bergantung pada modul `point_of_sale` bawaan Odoo. Tanpa modul itu, addon ini tidak akan berfungsi.
-2.  `'data'`: Mendaftarkan file XML tampilan *backend* yang akan dimuat. Dalam kasus ini, `views/pos_config_views.xml` akan mengubah tampilan pengaturan Point of Sale.
-3.  `'assets'`: Ini adalah bagian kunci untuk *frontend*. Bagian ini mendaftarkan file-file yang akan mengubah tampilan antarmuka Point of Sale itu sendiri. Ada tiga file XML yang akan kita bahas nanti, yang fungsinya mengubah navbar dan struk.
+## Kode Backend
 
----
+Kita buka file pos_config.py di folder models. Class ini meng-inherit model pengaturan POS, lalu menambah dua field, yaitu image untuk gambar logo, dan logo option untuk pilihan struk.
 
-### File 2: `models/pos_config.py` - Logika & Penyimpanan Data
+Pilihannya ada tiga. Logo POS saja, logo perusahaan saja, atau keduanya.
 
-Selanjutnya, mari kita lihat logikanya di `models/pos_config.py`. File ini bertugas menambahkan field baru ke database.
+Berikutnya method load pos data read. Browser mengambil gambar lewat alamat web image, jadi di sini isi gambar cukup diganti dengan benar atau salah. Data yang dikirim ke kasir menjadi jauh lebih ringan.
 
-```python
-from odoo import fields, models
+Di file view, kedua field itu disisipkan tepat di bawah nama POS. Kalau pilihannya logo perusahaan, kolom gambar disembunyikan.
 
-class PosConfig(models.Model):
-    _inherit = 'pos.config'
+## Kode Layar Kasir
 
-    image = fields.Binary(string='Image', help="...")
-    logo_option = fields.Selection(
-        selection=[
-            ('pos', 'Show POS Logo Only'),
-            ('company', 'Show Company Logo Only'),
-            ('both', 'Show Both POS and Company Logos')],
-        string="Receipt Logo Option",
-        default='pos',
-        help="...")
-```
+Sekarang bagian JavaScript. Dengan patch, kita menambal class Pos Config bawaan Odoo.
 
--   Kita meng-*inherit* atau "mewarisi" model `pos.config`, yang merupakan model untuk semua pengaturan Point of Sale.
--   Kemudian, kita menambahkan dua field baru:
-    -   `image`: Ini adalah field `Binary` yang akan digunakan untuk menyimpan data gambar logo kita. Pengguna akan mengunggah gambar mereka di sini.
-    -   `logo_option`: Ini adalah field `Selection` yang memberikan tiga pilihan kepada pengguna: tampilkan logo POS saja, logo perusahaan saja, atau keduanya di struk.
+Method cache receipt logo dijalankan sekali saat kasir dibuka. Setelah memanggil fungsi aslinya lewat super, kita simpan juga logo toko.
 
----
+Lalu getter receipt logo URL. Inilah alamat logo yang dipakai header struk. Kalau pilihannya logo POS, alamatnya kita ganti dengan logo toko. Selain itu, tetap logo perusahaan.
 
-### File 3: `views/pos_config_views.xml` - Antarmuka Konfigurasi
+Di template navbar, logo toko disisipkan sebelum tombol Register. Dan di template struk, logo toko ditambahkan di atas header, khusus untuk pilihan both.
 
-Sekarang, bagaimana cara pengguna mengunggah logo dan memilih opsi? Jawabannya ada di `views/pos_config_views.xml`.
+## Demo
 
-```xml
-<odoo>
-    <record id="pos_config_view_form" model="ir.ui.view">
-        <field name="name">pos.config.view.form.inherit.point.of.sale.logo</field>
-        <field name="model">pos.config</field>
-        <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//div" position="after">
-                <div class="row mt16 o_settings_container">
-                    <setting string="Receipt Logo Option" help="...">
-                        <field name="logo_option" widget="radio" options="{'horizontal': true}"/>
-                        <div style="margin:10px;">
-                            <field name="image" widget="image" invisible="logo_option == 'company'" required="logo_option != 'company'"/>
-                        </div>
-                    </setting>
-                </div>
-            </xpath>
-        </field>
-    </record>
-</odoo>
-```
+Sekarang mari kita coba. Di menu Configuration, Point of Sales, kita buka Toko Dago. Logonya sudah diunggah, dan pilihannya logo POS saja.
 
--   File XML ini mewarisi tampilan form dari `pos.config`.
--   Dengan menggunakan `xpath`, kita mencari sebuah elemen `div` dan menyisipkan blok pengaturan baru setelahnya.
--   Di dalam blok ini, kita menambahkan:
-    -   Field `logo_option` yang kita buat tadi, dengan `widget="radio"` agar tampil sebagai pilihan radio button yang mudah digunakan.
-    -   Field `image` dengan `widget="image"`, yang menyediakan antarmuka untuk mengunggah dan melihat pratinjau gambar.
--   Perhatikan ada logika sederhana di sini: field gambar akan disembunyikan (`invisible`) jika opsi "Company Logo" dipilih, dan akan menjadi wajib diisi (`required`) jika opsi lain yang dipilih.
+Kita buka layar kasirnya. Logo Toko Dago tampil di kiri atas.
 
----
+Setelah pembayaran, struknya juga memakai logo Toko Dago.
 
-### File 4: XML Templates - Mengubah Tampilan POS
+Sekarang bandingkan dengan Toko Buah Batu. Logonya hijau, padahal keduanya ada di satu database.
 
-Sekarang bagian yang paling menarik, bagaimana logo ini muncul di antarmuka Point of Sale? Kita akan lihat tiga file di dalam `static/src/xml/`.
+Terakhir, kalau pilihannya kita ganti menjadi keduanya, struk menampilkan logo toko di atas, dan logo perusahaan di bawahnya.
 
-#### `navbar_logo.xml`
+Satu catatan. Setelah mengubah pengaturan, buka kasir lewat dashboard Point of Sale. Kalau halaman kasir hanya di-refresh, browser masih memakai pengaturan lama.
 
-```xml
-<templates>
-    <t t-name="point_of_sale_logo.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension" owl="1">
-        <xpath expr="//div[hasclass('pos-centerheader')]/img" position="replace">
-            <img class="w-50 pos-logo ms-3 me-auto align-self-center"
-                 t-if="pos.config.image"
-                 t-attf-src="/web/image?model=pos.config&amp;field=image&amp;id={{ pos.config.id }}"/>
-        </xpath>
-    </t>
-</templates>
-```
+## Penutup
 
--   File ini mewarisi template `Navbar` dari POS.
--   Ia mencari gambar logo default di tengah navbar dan **menggantinya** (`position="replace"`) dengan gambar yang kita unggah.
--   URL gambar diambil menggunakan endpoint `/web/image` dengan menunjuk ke model `pos.config`, field `image`, dan ID dari konfigurasi POS yang sedang aktif.
+Kesimpulannya, field ditulis di model, dikirim ke browser, lalu dipakai oleh JavaScript dan template. Pola ini akan kita ulang di semua video berikutnya.
 
-#### `receipt_header_logo.xml` & `receipt_screen_logo.xml`
+Di video selanjutnya, kita akan menampilkan jumlah stok di layar kasir. Sampai jumpa!
 
-Kedua file ini bekerja sama untuk menampilkan logo di struk.
+## Source Code
 
-**`receipt_header_logo.xml`:**
-```xml
-<templates>
-    <t t-inherit="point_of_sale.ReceiptHeader" t-inherit-mode="extension" owl="1">
-        <xpath expr="//img" position="replace">
-            <t t-if="this.env.services.pos.config.logo_option === 'pos'">
-                <img t-attf-src="/web/image?model=pos.config&amp;field=image&amp;id={{ ... }}"/>
-            </t>
-            <t t-else="">
-                <img t-attf-src="/web/image?model=res.company&amp;id={{ ... }}&amp;field=logo"/>
-            </t>
-        </xpath>
-    </t>
-</templates>
-```
-
--   File ini mengubah header struk dan mengganti logo default.
--   Logikanya: jika `logo_option` adalah `'pos'`, ia akan menampilkan logo kustom POS. Jika tidak (yaitu `'company'` atau `'both'`), ia akan menampilkan logo perusahaan standar.
-
-**`receipt_screen_logo.xml`:**
-```xml
-<templates>
-    <t t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension" owl="1">
-        <xpath expr="//div[hasclass('pos-receipt')]/ReceiptHeader" position="before">
-            <img t-if="this.env.services.pos.config.logo_option === 'both'"
-                 t-attf-src="/web/image?model=pos.config&amp;field=image&amp;id={{ ... }}"
-                 style="width:10%"/>
-        </xpath>
-    </t>
-</templates>
-```
-
--   Lalu bagaimana jika kita memilih `'both'`? File ini jawabannya.
--   File ini mewarisi template `OrderReceipt` dan menyisipkan sebuah gambar **sebelum** header struk.
--   Ini hanya terjadi jika `logo_option` adalah `'both'`.
--   Jadi, `receipt_header_logo.xml` akan menampilkan logo perusahaan, dan file ini akan menambahkan logo POS di atasnya. Cerdik, bukan?
-
----
-
-**(Kesimpulan)**
-
-Jadi, begitulah cara kerjanya secara keseluruhan.
-
-1.  Kita mendefinisikan field untuk menyimpan data di model Python (`pos_config.py`).
-2.  Kita menambahkan antarmuka untuk konfigurasi di *backend* melalui XML view (`pos_config_views.xml`).
-3.  Dan terakhir, kita menggunakan template XML yang didaftarkan di `assets` untuk mengubah tampilan *frontend* Point of Sale sesuai dengan konfigurasi tersebut.
-
-Semua file ini bekerja sama untuk memberikan fitur kustomisasi logo yang simpel namun sangat bermanfaat.
-
-Terima kasih sudah menonton, semoga tutorial ini bermanfaat!
+https://github.com/akhdaniel/pos-modif/tree/19/vit_point_of_sale_logo
