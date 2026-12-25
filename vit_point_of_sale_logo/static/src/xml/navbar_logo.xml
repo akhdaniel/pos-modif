@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--Template for adding the image that set from the config-->
-<templates id="point_of_sale.template" xml:space="preserve">
-    <t t-name="point_of_sale_logo.Navbar" t-inherit="point_of_sale.Navbar"
-       t-inherit-mode="extension" owl="1">
-        <xpath expr="//div[hasclass('pos-centerheader')]/img" position="replace">
-                <img class="w-50 pos-logo ms-3 me-auto align-self-center"
-                 t-on-click="() => debug.toggleWidget()"
-                 t-if="pos.config.image"
-                 t-attf-src="/web/image?model=pos.config&amp;field=image&amp;id={{ pos.config.id }}" t-att-style="'padding-right:15px;'"/>
+<templates id="template" xml:space="preserve">
+    <!-- Logo in the top bar of the cashier screen -->
+    <t t-name="vit_point_of_sale_logo.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('navbar-menu')]" position="before">
+            <img t-if="pos.config.image and !ui.isSmall" t-att-src="pos.config.getPosLogoUrl()"
+                 alt="Logo" class="vit-pos-logo me-2" style="height: 40px; max-width: 140px; object-fit: contain;"/>
+        </xpath>
+        <!-- The Odoo logo in the middle gives way to our own logo -->
+        <xpath expr="//div[hasclass('pos-centerheader')]" position="attributes">
+            <attribute name="t-if">!this.pos.getOrder() and !pos.config.image</attribute>
         </xpath>
     </t>
 </templates>

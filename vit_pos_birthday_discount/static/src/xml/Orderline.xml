@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="vit_pos_birthday_discount.Orderline" t-inherit="point_of_sale.Orderline" t-inherit-mode="extension">
+        <xpath expr="//li[@t-if='vals.discount']" position="after">
+            <li t-if="vals.discount and line.hasBirthdayDiscount()" class="birthday-discount">
+                <i class="fa fa-birthday-cake pe-1"/>Birthday discount
+            </li>
+        </xpath>
+    </t>
+</templates>

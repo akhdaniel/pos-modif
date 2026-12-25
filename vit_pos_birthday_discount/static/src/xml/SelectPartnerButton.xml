@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="vit_pos_birthday_discount.SelectPartnerButton" t-inherit="point_of_sale.SelectPartnerButton" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('set-partner')]" position="inside">
+            <div t-if="props.partner and pos.getOrder()?.isPartnerBirthday()" class="birthday-message small lh-1 pb-1">
+                <i class="fa fa-birthday-cake me-1"/>Happy Birthday
+            </div>
+        </xpath>
+    </t>
+</templates>

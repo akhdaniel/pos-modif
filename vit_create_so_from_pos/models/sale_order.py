@@ -1,32 +1,34 @@
 # -*- coding: utf-8 -*-
-
 from odoo import _, api, fields, models
-import datetime
+from odoo.exceptions import UserError
+
 
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
-    is_pos_created = fields.Boolean(string='Create from POS')
+    is_pos_created = fields.Boolean(string='Created from POS', readonly=True, copy=False)
 
     @api.model
-    def create_saleorder_from_pos(self, oderdetails):
-        vals = {}
-        saleorder_id = self.env['sale.order'].create({
-            'partner_id': oderdetails.get('partner_id'),
-            'date_order': datetime.date.today(),
+    def create_saleorder_from_pos(self, order_details):
+        """Create a quotation from the POS cart.
+
+        :param dict order_details: partner_id, pricelist_id and lines
+            (product_id, quantity, price_unit, discount)
+        :return dict: id and name of the new sales order
+        """
+        if not order_details.get('partner_id') or not order_details.get('lines'):
+            raise UserError(_("A customer and at least one product are required."))
+        vals = {
+            'partner_id': order_details['partner_id'],
             'is_pos_created': True,
-            'state': 'draft',
-            'amount_tax': oderdetails.get('tax_amount'),
-            })
-        vals['name'] = saleorder_id.name
-        vals['id'] = saleorder_id.id
-        for data in oderdetails:
-            if not data == 'partner_id' and not data == 'tax_amount':
-                current_dict = oderdetails.get(data)
-                saleorder_id.order_line = [(0, 0, {
-                    'product_id': current_dict.get('product'),
-                    'product_uom_qty':  current_dict.get('quantity'),
-                    'price_unit': current_dict.get('price'),
-                    'discount': current_dict.get('discount'),
-                })]
-        return vals
+            'order_line': [fields.Command.create({
+                'product_id': line['product_id'],
+                'product_uom_qty': line['quantity'],
+                'price_unit': line['price_unit'],
+                'discount': line.get('discount', 0.0),
+            }) for line in order_details['lines']],
+        }
+        if order_details.get('pricelist_id'):
+            vals['pricelist_id'] = order_details['pricelist_id']
+        order = self.create(vals)
+        return {'id': order.id, 'name': order.name}
